@@ -57,4 +57,4 @@ extend-exclude = ["data"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-ignore = ["B008"]
+ignore = ["B008", "E501"]  # the formatter wraps code; long SQL strings stay readable

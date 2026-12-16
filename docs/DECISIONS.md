@@ -20,3 +20,22 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **`MatchResult` has three extra fields**: `po_status`, `duplicate_similarity`, and
   `LineMatch.qty_previously_invoiced`. The policy needs them to decide `PO_CLOSED`, to apply the
   duplicate threshold itself, and to stop a PO line being billed twice under different invoice numbers.
+
+## M2: MCP servers
+
+- **`MCPServer` instead of `FastMCP`.** The current `mcp` 2.x SDK renamed the class; it is the same API.
+- **`post_invoice` re-checks everything itself.** Besides the decision it requires that the decision is the
+  newest one and has no reason codes or fraud flags, that the supplier invoice number is not already
+  posted (unique indexes), and that the PO line is not billed beyond what was received. Two workers
+  racing on a duplicate pair therefore cannot both pay. Extra error codes: `DUPLICATE_INVOICE`,
+  `OVER_BILLED`, `NOT_POSTABLE`.
+- **Only posted invoices count as "similar".** If invoices on hold counted too, a fraudster could send a
+  fake first and have the genuine invoice auto-rejected as its duplicate.
+- **A different invoice number never scores as a near-duplicate**, however alike the strings look
+  (`...0123` / `...0124`). Same-PO double billing is caught by the quantity check instead.
+- **Refused writes are audited as well as successful ones.** An idempotent replay adds no audit row.
+- **Tool processes do not receive** the Anthropic key, the owner database URL or the API key.
+- **IMAP instead of Mailpit specifically.** Mailpit does not serve IMAP, so it is left out of Compose.
+  The adapter works with any IMAP server, reads without changing the mailbox, and is tested with a fake
+  connection only.
+- **An email is identified by its content hash**, so the same file delivered twice is one message.

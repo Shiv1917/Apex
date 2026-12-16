@@ -69,3 +69,20 @@ def env(owner_url, dataset, tmp_path, monkeypatch):
 def conn(env):
     with db.connect(env.admin_database_url, autocommit=True) as c:
         yield c
+
+
+@pytest.fixture
+def tools(env):
+    """In-process MCP connection (same client code as production, without subprocesses)."""
+    import contextlib
+
+    from apex.agent.toolbox import Toolbox
+    from apex.mcp_servers.common import close_databases
+
+    @contextlib.asynccontextmanager
+    async def opened():
+        async with Toolbox(in_process=True) as toolbox:
+            yield toolbox
+
+    yield opened
+    close_databases()
