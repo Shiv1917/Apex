@@ -39,3 +39,23 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
   The adapter works with any IMAP server, reads without changing the mailbox, and is tested with a fake
   connection only.
 - **An email is identified by its content hash**, so the same file delivered twice is one message.
+
+## M3: extraction and validation
+
+- **The model returns `""` for absent fields, not null.** Structured outputs limit how many nullable
+  fields a schema may have. The wrapper converts to `None`.
+- **Structured outputs, not a forced tool call.** Current models reject forced `tool_choice`.
+- **Self-reported confidence is checked where possible.** With a text layer, a supplier name, number, PO,
+  amount or bank detail that does not literally appear in the document gets confidence 0. Scans cannot be
+  checked this way.
+- **Two injection detectors.** The model reports suspicious text, and a regular expression adds to the
+  list, so a model that was talked round cannot clear the flag. Text inside an image is seen only by
+  the model.
+- **Retries are the SDK's own** (exponential backoff on 429, 5xx, timeouts), configured by env vars.
+  A refusal, a truncated answer or two invalid answers give an empty extraction, hence human review.
+- **No automatic fallback model on refusal.** An invoice that the model declines goes to a person.
+- **Prices live in `config/pricing.yaml`.** A model without a price is refused at start-up, because the
+  cost guard would otherwise be blind.
+- **`APEX_LLM_BACKEND=offline`** is a rule-based stand-in that answers through the same code path. It
+  knows the synthetic layouts and cannot read images. It exists for demos, CI and concurrency tests; its
+  accuracy says nothing about a real model.

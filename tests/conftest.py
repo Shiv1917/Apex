@@ -36,11 +36,13 @@ def dataset(tmp_path_factory):
 
 
 @pytest.fixture
-def env(owner_url, dataset, tmp_path, monkeypatch):
+def env(request, owner_url, dataset, tmp_path, monkeypatch):
     """A migrated, seeded, private database plus the environment pointing at it."""
     name = f"t_{uuid.uuid4().hex[:12]}"
+    live = request.node.get_closest_marker("live") is not None
     for key in [k for k in os.environ if k.startswith(("APEX_", "LANGFUSE_", "ANTHROPIC_"))]:
-        monkeypatch.delenv(key)
+        if not (live and (key == "APEX_MODEL" or key.startswith("ANTHROPIC_"))):
+            monkeypatch.delenv(key)
     values = {
         "APEX_ADMIN_DATABASE_URL": owner_url,
         "APEX_DATABASE_URL": make_conninfo(owner_url, dbname=name, user="apex_app", password="t"),
