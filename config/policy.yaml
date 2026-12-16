@@ -1,0 +1,11 @@
+version: 1
+price_variance_tolerance_pct: 2.0
+price_variance_tolerance_abs: "25.00"     # per invoice, in invoice currency
+quantity_tolerance: 0                     # invoiced qty must be <= received qty
+min_field_confidence: 0.85
+auto_post_max_total:                       # above this, always human review
+  GBP: "10000.00"
+  EUR: "11500.00"
+  USD: "12500.00"
+supplier_fuzzy_min_score: 0.90
+near_duplicate_min_similarity: 0.92
