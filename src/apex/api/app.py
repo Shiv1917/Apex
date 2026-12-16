@@ -82,7 +82,11 @@ def create_app(*, in_process_tools: bool = False) -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next: Any) -> Response:
         response = await call_next(request)
-        if request.url.path.startswith("/ui"):
+        if request.url.path.startswith("/ui/documents/"):
+            # Only PDFs and images are shown inline; a stricter policy breaks browser PDF viewers.
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+            response.headers["Cache-Control"] = "no-store"
+        elif request.url.path.startswith("/ui"):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-src 'self'; "
                 "form-action 'self'; frame-ancestors 'self'; base-uri 'none'"

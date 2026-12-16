@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -172,6 +173,59 @@ def show(invoice_id: str) -> None:
             "tool_call": lambda e: f"{e['stage']} {e['tool']} {e['args']} {e['error'] or ''}",
         }.get(event["kind"], str)(e)
         out(f"  {event['ts']:%H:%M:%S.%f}  {event['kind']:<9} {text}", markup=False, soft_wrap=True)
+
+
+eval_app = typer.Typer(help="Evaluate the pipeline on the labelled set.")
+app.add_typer(eval_app, name="eval")
+
+
+@eval_app.callback(invoke_without_command=True)
+def evaluate(
+    context: typer.Context,
+    subset: Annotated[
+        int | None, typer.Option(min=1, help="Only N invoices, all scenarios.")
+    ] = None,
+    model: Annotated[str | None, typer.Option(help="Overrides APEX_MODEL.")] = None,
+    tag: str = "eval",
+    workers: Annotated[int, typer.Option(min=1, max=32)] = 4,
+) -> None:
+    """Run the evaluation and write reports/eval_<time>_<tag>.json and .md."""
+    if context.invoked_subcommand:
+        return
+    from apex.eval.metrics import check_targets
+    from apex.eval.run_eval import evaluate as run_evaluation
+
+    report, json_path, md_path = run_evaluation(subset, model, tag, workers)
+    if "note" in report["run"]:
+        console.print(f"[yellow]{report['run']['note']}[/yellow]\n")
+    table = Table("metric", "value", "target", "")
+    for path, value, goal, ok in check_targets(report):
+        table.add_row(path, str(value), goal, "[green]met[/green]" if ok else "[red]missed[/red]")
+    console.print(table)
+    cost, latency = report["cost"], report["latency_ms"]
+    console.print(
+        f"n={report['run']['n']}  cost/invoice {cost['per_invoice_usd']} USD  "
+        f"p50 {latency['p50']} ms  p95 {latency['p95']} ms"
+    )
+    console.print(f"{json_path}\n{md_path}", soft_wrap=True)
+
+
+@eval_app.command("compare")
+def eval_compare(
+    report_a: Path, report_b: Path, all_metrics: Annotated[bool, typer.Option("--all")] = False
+) -> None:
+    """Side-by-side metric diff of two JSON reports. Shows changed figures only, unless --all."""
+    from apex.eval.run_eval import compare
+
+    for path in (report_a, report_b):
+        if path.suffix != ".json" or not path.is_file():
+            raise ConfigError(f"{path} is not a JSON report")
+    table = Table("metric", report_a.stem, report_b.stem, "change")
+    for name, a, b in compare(report_a, report_b):
+        if all_metrics or a != b:
+            change = "" if a is None or b is None else f"{b - a:+}"
+            table.add_row(name, str(a), str(b), change)
+    console.print(table if table.row_count else "No differences.")
 
 
 @app.command()

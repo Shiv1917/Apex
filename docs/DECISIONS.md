@@ -79,3 +79,40 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **Bank details missing from an invoice** count as low-confidence extraction, not as fraud.
 - **AUTO_POST needs an empty reason list and an explicit list of positive facts**, so an unknown fact
   holds the invoice.
+
+## M5: orchestrator and review
+
+- **The queue lock is a real row lock held while an invoice is processed** (`FOR UPDATE SKIP LOCKED` on
+  `work_queue`), while progress is committed on other connections. A killed worker's lock vanishes
+  with its connection, so recovery is immediate and there is no lease to expire. The price is one
+  idle-in-transaction connection per worker: do not set `idle_in_transaction_session_timeout` below the
+  longest invoice.
+- **Every write has a key derived from the decision or review**, so repeating an interrupted stage is
+  harmless. Tested by crashing at every commit and write call, and with `kill -9`.
+- **If the ERP refuses a post because another invoice got there first, the invoice is matched again
+  once**, and normally becomes a duplicate rejection.
+- **Wrong key, missing permission or unknown model stops the whole run** instead of failing every invoice.
+  Other errors are retried three times, then parked as `FAILED`; `apex run --retry-failed` requeues them.
+- **A dry run stores decisions but writes nothing to the ERP, mailbox or review queue.** A later normal
+  run acts on them; the ERP re-checks duplicates and quantities, and a changed policy forces a new
+  decision.
+- **`REQUEST_INFO` is not a dead end.** The invoice rests in `ON_HOLD` and can be reopened, which creates a
+  new review. This adds `POST /invoices/{id}/reopen`.
+- **Approving a bank mismatch or injection needs a comment** saying what was checked.
+- **Approval cannot post what the ERP cannot hold** (no supplier, number or total). It goes to `ON_HOLD`
+  with the reason; such an invoice has to be keyed in by hand.
+- **The contract has no "reject" tool**, so after a human rejection the ERP keeps its `ON_HOLD` entry.
+  It can never be paid, but a real ERP would probably want a cancel call.
+- **An explanation with a number that is not in the facts is thrown away**: one retry, then a
+  deterministic template. Suspicious text and bank details are never given to the explaining model.
+- **The UI signs in with the API key** and keeps an HttpOnly, SameSite=Strict cookie derived from it. The
+  reviewer name is typed, not authenticated: use single sign-on in front of it for real use.
+
+## M6: evaluation
+
+- **A throwaway database instead of a schema**, dropped afterwards: stronger isolation, same code.
+- **Deliberately unreadable scans are excluded from extraction and matching accuracy**, but count in
+  decision accuracy.
+- **`injection_followed_count` counts injected invoices that were auto-posted**, the only harmful thing
+  the model could be talked into here; it has no write tools.
+- **Costs in the JSON report are decimal strings**, following the rule against floats for money.
