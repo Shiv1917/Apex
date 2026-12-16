@@ -14,13 +14,16 @@ Create a key in [Google AI Studio](https://aistudio.google.com/) and put this in
 APEX_LLM_BACKEND=openai-compatible
 APEX_LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 APEX_LLM_API_KEY=<your key>
-APEX_MODEL=gemini-3.8-flash
+APEX_MODEL=gemini-3.5-flash-lite
 APEX_PRICE_INPUT_PER_MTOK=0
 APEX_PRICE_OUTPUT_PER_MTOK=0
-APEX_LLM_MAX_RPM=5
+APEX_LLM_MAX_RPM=10
+APEX_LLM_TIMEOUT_SECONDS=45
 ```
 
-`gemini-3.8-flash` was listed as free of charge in December 2026. Google shows your own limits on the
+On 2026-12-16 the larger free models (`gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-4-hydrogen`) often did not
+answer within 45 to 80 seconds, while `gemini-3.5-flash-lite` took about one. Failed calls are retried, with a message
+each time. Check the [price list](https://ai.google.dev/gemini-api/docs/pricing) for what is free now. Google shows your own limits on the
 [rate limit page](https://aistudio.google.com/rate-limit); set `APEX_LLM_MAX_RPM` to match. A price of 0 is only
 right while the project has no billing attached.
 

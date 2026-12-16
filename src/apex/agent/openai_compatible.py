@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import time
 from types import SimpleNamespace as NS
@@ -18,6 +19,7 @@ from apex.redact import redact_text
 
 RETRYABLE = {408, 409, 429, 500, 502, 503, 504, 529}
 MAX_WAIT = 60.0
+log = logging.getLogger("apex.llm")
 
 
 class ProviderError(Exception):
@@ -166,6 +168,11 @@ class OpenAICompatible:
             if status and status not in RETRYABLE:
                 break
             if attempt < self.retries:
+                # Without this a slow provider looks like a hung program.
+                log.warning(
+                    "Model call failed (%s). Retry %d of %d in %.0f s.",
+                    f"HTTP {status}" if status else problem, attempt + 1, self.retries, wait,
+                )  # fmt: skip
                 await asyncio.sleep(wait)
         # Problems every invoice would share stop the run instead of failing invoices one by one.
         if status == 429:

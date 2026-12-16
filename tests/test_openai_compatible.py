@@ -108,7 +108,7 @@ async def test_stop_reasons(env, monkeypatch, finish, text):
         await llm.create("x", Usage(Decimal(1)), **ASK)
 
 
-async def test_retries_and_honours_retry_after(env, monkeypatch, no_waiting):
+async def test_retries_and_honours_retry_after(env, monkeypatch, no_waiting, caplog):
     answers = [
         httpx2.Response(429, headers={"retry-after": "9"}),
         httpx2.Response(503),
@@ -117,6 +117,7 @@ async def test_retries_and_honours_retry_after(env, monkeypatch, no_waiting):
     llm = provider(monkeypatch, lambda r: answers.pop(0))
     await llm.create("x", Usage(Decimal(1)), **ASK)
     assert not answers and 9.0 in no_waiting
+    assert "HTTP 429" in caplog.text and "Retry 1 of 4 in 9 s" in caplog.text
 
 
 @pytest.mark.parametrize(
