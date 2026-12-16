@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+import asyncio
+import os
+from typing import Annotated, Any
 
 import typer
+from rich.console import Console
+from rich.table import Table
 
 from apex import db
 from apex.config import ConfigError, get_settings, load_dotenv
 
+console = Console(highlight=False)
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 db_app = typer.Typer(no_args_is_help=True, help="Database commands.")
 app.add_typer(db_app, name="db")
@@ -56,9 +61,143 @@ def generate(
     )
 
 
+def _print_runs(records: list[Any]) -> None:
+    table = Table()
+    for name in ("invoice", "state"):  # ids stay whole: they are typed into `apex show`
+        table.add_column(name, no_wrap=True)
+    for name in ("outcome", "reasons", "cost USD", "ms"):
+        table.add_column(name)
+    for r in sorted(records, key=lambda r: r.invoice_id):
+        codes = ", ".join(r.decision.reason_codes) if r.decision else "; ".join(r.errors[-1:])
+        table.add_row(
+            r.invoice_id,
+            str(r.state),
+            r.decision.outcome if r.decision else "",
+            codes,
+            f"{r.cost_usd:.4f}",
+            str(r.latency_ms),
+        )
+    console.print(table)
+
+
+@app.command()
+def run(
+    limit: Annotated[int | None, typer.Option(min=1, help="Process at most N invoices.")] = None,
+    workers: Annotated[int, typer.Option(min=1, max=32)] = 1,
+    dry_run: Annotated[bool, typer.Option(help="Decide, but write nothing to the ERP.")] = False,
+    watch: Annotated[bool, typer.Option(help="Keep running and poll for new mail.")] = False,
+    retry_failed: Annotated[
+        bool, typer.Option(help="Also give invoices that are FAILED three more attempts.")
+    ] = False,
+    poll_seconds: Annotated[float, typer.Option(min=1)] = 15.0,
+) -> None:
+    """Process the inbox."""
+    if dry_run:
+        os.environ["APEX_READ_ONLY"] = "true"
+    from apex.runtime import open_orchestrator
+
+    async def go() -> None:
+        async with open_orchestrator(workers=workers) as orchestrator:
+            if retry_failed:
+                console.print(f"{orchestrator.requeue_failed()} failed invoices re-queued")
+            while True:
+                records = await orchestrator.run(
+                    workers,
+                    limit,
+                    lambda r: watch and print(f"{r.invoice_id} {r.state}", flush=True),
+                )
+                if not watch:
+                    _print_runs(records)
+                    counts: dict[str, int] = {}
+                    for r in records:
+                        counts[str(r.state)] = counts.get(str(r.state), 0) + 1
+                    note = " (dry run: nothing was written to the ERP)" if dry_run else ""
+                    console.print(
+                        f"{len(records)} processed: "
+                        + ", ".join(f"{n} {state}" for state, n in sorted(counts.items()))
+                        + note
+                    )
+                    return
+                await asyncio.sleep(poll_seconds)
+
+    asyncio.run(go())
+
+
+@app.command()
+def status() -> None:
+    """Invoices per workflow state."""
+    from apex.queries import status_counts
+
+    database = db.Database(get_settings().database_url, 1)
+    table = Table("state", "invoices")
+    for state, n in status_counts(database).items():
+        table.add_row(state, str(n))
+    database.close()
+    console.print(table)
+
+
+@app.command()
+def show(invoice_id: str) -> None:
+    """Decision, reasons, explanation, timeline, tool calls and cost of one invoice."""
+    from apex.queries import invoice_detail
+
+    database = db.Database(get_settings().database_url, 1)
+    detail = invoice_detail(database, invoice_id)
+    database.close()
+    if not detail:
+        raise ConfigError(f"No invoice {invoice_id}")
+    r, d = detail["run"], detail["run"]["decision"]
+    out = console.print
+    out(f"{invoice_id}  state {r['state']}  trace {r['trace_id']}", markup=False)
+    if d:
+        out(f"Decision: {d['outcome']}  {', '.join(d['reason_codes']) or 'no reason codes'}")
+        out(f"Fraud risk: {d['fraud_risk']}  Injection: {d['injection_detected']}  "
+            f"Model proposed: {d['proposed_by_llm']}  Policy: {d['policy_version']}")  # fmt: skip
+        out(f"\n{d['explanation']}\n", markup=False)
+    if detail["erp"]:
+        out(f"ERP: {detail['erp']['status']} {detail['erp']['erp_document_number'] or ''}")
+    for review in detail["reviews"]:
+        answer = f"{review['action']} by {review['reviewer']}" if review["action"] else "waiting"
+        out(f"Review {review['review_id']}: {answer}", markup=False)
+    out(f"Cost: {r['cost_usd']} USD in {r['llm_calls']} model calls, {r['input_tokens']} tokens in, "
+        f"{r['output_tokens']} out, {r['latency_ms']} ms")  # fmt: skip
+    for error in r["errors"]:
+        out(f"Error: {error}", markup=False)
+    out("\nTimeline")
+    for event in detail["timeline"]:
+        e = event["data"]
+        text = {
+            "state": lambda e: f"{e['from']} -> {e['to']}",
+            "llm_call": lambda e: f"{e['stage']} {e['input_tokens']}+{e['output_tokens']} tokens",
+            "tool_call": lambda e: f"{e['stage']} {e['tool']} {e['args']} {e['error'] or ''}",
+        }.get(event["kind"], str)(e)
+        out(f"  {event['ts']:%H:%M:%S.%f}  {event['kind']:<9} {text}", markup=False, soft_wrap=True)
+
+
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the API and the review UI."""
+    import uvicorn
+
+    from apex.api.app import create_app
+
+    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+
+
+def _root_cause(exc: BaseException) -> BaseException:
+    while isinstance(exc, BaseExceptionGroup):
+        exc = exc.exceptions[0]
+    return exc
+
+
 def main() -> None:
     try:
         app()
-    except (ConfigError, ValueError) as exc:
-        typer.secho(f"error: {exc}", fg="red", err=True)
+    except Exception as exc:
+        import anthropic
+
+        cause = _root_cause(exc)
+        if not isinstance(cause, ConfigError | ValueError | anthropic.AnthropicError):
+            raise
+        typer.secho(f"error: {cause}", fg="red", err=True)
         raise SystemExit(2) from None

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Reviews{% endblock %} · APex</title>
+<style>
+:root { --ink:#1d2a33; --soft:#5b6b76; --line:#d5dde2; --paper:#fff; --ground:#f3f6f7; --accent:#1f5f7a; --bad:#a3281d; --badbg:#fbeae8; --ok:#1e6b3c; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e4ebef; --soft:#9db0bb; --line:#34434d; --paper:#1a242b; --ground:#12191e; --accent:#7cc0dd; --bad:#f19a90; --badbg:#3a1f1c; --ok:#86d3a3; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--ground); color:var(--ink); font:15px/1.5 system-ui,sans-serif }
+header { background:var(--paper); border-bottom:1px solid var(--line); padding:.7rem 1.5rem; display:flex; gap:1.5rem; align-items:baseline }
+header b { font-size:1.1rem } a { color:var(--accent) }
+main { max-width:1200px; margin:1.5rem auto; padding:0 1.5rem }
+h1 { font-size:1.35rem; margin:0 0 .3rem } h2 { font-size:1rem; margin:0 0 .6rem }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:1rem 1.2rem; margin-bottom:1rem }
+.cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start }
+@media (max-width:900px) { .cols { grid-template-columns:minmax(0,1fr) } }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse; width:100% } th,td { text-align:left; padding:.4rem .6rem; border-bottom:1px solid var(--line); vertical-align:top }
+th { color:var(--soft); font-weight:600; font-size:.85rem } .num { text-align:right; font-variant-numeric:tabular-nums }
+.off { color:var(--bad); font-weight:600 } .soft { color:var(--soft) }
+.alert { background:var(--badbg); color:var(--bad); border:1px solid currentColor; border-radius:6px; padding:.7rem 1rem; margin-bottom:1rem }
+.code { font:600 .78rem ui-monospace,monospace; border:1px solid var(--line); border-radius:3px; padding:.1rem .35rem; white-space:nowrap }
+label { display:block; font-weight:600; margin:.6rem 0 .2rem }
+input,textarea { width:100%; font:inherit; padding:.45rem .6rem; border:1px solid var(--line); border-radius:4px; background:var(--ground); color:inherit }
+button { font:inherit; font-weight:600; padding:.5rem .9rem; border-radius:4px; border:1px solid var(--line); background:var(--ground); color:inherit; cursor:pointer; margin:.8rem .4rem 0 0 }
+button.approve { border-color:var(--ok); color:var(--ok) } button.reject { border-color:var(--bad); color:var(--bad) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+iframe { width:100%; height:75vh; border:1px solid var(--line); background:#fff } img { max-width:100%; border:1px solid var(--line) }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font:.85rem/1.5 ui-monospace,monospace }
+</style>
+</head>
+<body>
+<header><b>APex</b><a href="/ui/reviews">Waiting</a><a href="/ui/reviews?show=RESOLVED">Answered</a></header>
+<main>{% block main %}{% endblock %}</main>
+</body>
+</html>

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from contextlib import AsyncExitStack
 from typing import Any
 
 from mcp import Client, StdioServerParameters
@@ -25,7 +26,7 @@ class Toolbox:
 
     def __init__(self, *, in_process: bool = False):
         self._in_process = in_process
-        self._clients: list[Client] = []
+        self._connections = AsyncExitStack()
         self._route: dict[str, Client] = {}
         self.definitions: dict[str, dict[str, Any]] = {}
 
@@ -40,9 +41,9 @@ class Toolbox:
     async def __aenter__(self) -> Toolbox:
         try:
             for module in SERVERS:
-                client = Client(self._target(module), read_timeout_seconds=60)
-                await client.__aenter__()
-                self._clients.append(client)
+                client = await self._connections.enter_async_context(
+                    Client(self._target(module), read_timeout_seconds=60)
+                )
                 for tool in (await client.list_tools()).tools:
                     self._route[tool.name] = client
                     self.definitions[tool.name] = {
@@ -56,8 +57,7 @@ class Toolbox:
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
-        while self._clients:
-            await self._clients.pop().__aexit__(*exc)
+        await self._connections.__aexit__(*exc)
 
     async def call_raw(self, tool: str, args: dict[str, Any]) -> Any:
         """The tool's JSON result, including {"error": ...} envelopes."""

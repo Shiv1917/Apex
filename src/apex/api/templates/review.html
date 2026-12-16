@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ e.invoice_number or r.invoice_id }}{% endblock %}
+{% block main %}
+<h1>Invoice {{ e.invoice_number or "(number not read)" }} from {{ e.supplier_name or "unknown supplier" }}</h1>
+<p>{% for c in r.request.reason_codes %}<span class="code">{{ c }}</span> {% endfor %}<span class="soft">{{ r.invoice_id }}, state {{ r.state }}</span></p>
+{% if r.decision and r.decision.fraud_risk %}<div class="alert"><b>Possible fraud.</b> The bank details are not the ones on file. Call the supplier on a number you already have.</div>{% endif %}
+{% if e.suspicious_text %}<div class="alert"><b>This document tries to give instructions to the system.</b> They were not followed:<pre>{% for s in e.suspicious_text %}{{ s }}
+{% endfor %}</pre></div>{% endif %}
+<div class="cols">
+<div>
+<div class="card"><h2>Summary</h2><p>{{ r.request.summary }}</p></div>
+<div class="card scroll"><h2>Invoice, order and receipt</h2>
+<table>
+<tr><th></th><th>Invoice</th><th>Our records</th></tr>
+<tr><td>Supplier</td><td>{{ e.supplier_name or "not read" }}</td><td>{{ e.supplier_id or "not found" }}</td></tr>
+<tr><td>Purchase order</td><td>{{ e.po_reference or "none printed" }}</td><td>{{ e.po_number or (("could be " ~ e.candidate_pos|join(", ")) if e.candidate_pos else "not found") }}{% if e.po_status == "CLOSED" %} <span class="off">closed</span>{% endif %}</td></tr>
+<tr><td>Bank details</td><td>{{ (e.bank_details_on_invoice or {}).values()|join(" / ") or "not read" }}</td><td>{% if e.bank_details_match_master %}match{% elif e.bank_details_match_master is false %}<span class="off">do not match</span>{% else %}not checked{% endif %}</td></tr>
+<tr><td>Net / tax / total</td><td>{{ e.subtotal or "?" }} / {{ e.tax_amount or "?" }} / {{ e.total or "?" }} {{ e.currency }}</td><td>automatic limit {{ e.auto_post_limit or "n/a" }}</td></tr>
+{% if e.duplicate_of %}<tr><td>Already posted</td><td></td><td class="off">{{ e.duplicate_of }}</td></tr>{% endif %}
+</table>
+{% if e.lines %}
+<table>
+<tr><th>Line</th><th class="num">Billed</th><th class="num">Billed before</th><th class="num">Received</th><th class="num">Invoice price</th><th class="num">Order price</th><th class="num">Diff %</th></tr>
+{% for l in e.lines %}
+<tr><td>{{ l.description }}{% if not l.on_purchase_order %} <span class="off">not on the order</span>{% endif %}</td>
+<td class="num">{{ l.qty_invoiced }}</td><td class="num">{{ l.qty_previously_invoiced }}</td>
+<td class="num {{ 'off' if l.qty_invoiced|float + l.qty_previously_invoiced|float > l.qty_received|float }}">{{ l.qty_received }}</td>
+<td class="num">{{ l.unit_price_invoice }}</td><td class="num">{{ l.unit_price_po or "" }}</td>
+<td class="num {{ 'off' if l.price_variance_pct and l.price_variance_pct|float != 0 }}">{{ l.price_variance_pct or "" }}</td></tr>
+{% endfor %}
+</table>{% endif %}
+</div>
+<div class="card">
+{% if r.status == "PENDING" %}
+<form method="post" action="/ui/reviews/{{ r.review_id }}">
+<h2>Your decision</h2>
+<label for="reviewer">Your name</label><input id="reviewer" name="reviewer" required maxlength="100" autocomplete="name">
+<label for="comment">Comment{% if r.decision and (r.decision.fraud_risk or r.decision.injection_detected) %} (required to approve: what did you check?){% endif %}</label><textarea id="comment" name="comment" rows="3" maxlength="2000"></textarea>
+<button class="approve" name="action" value="APPROVE_POST">Approve and post</button>
+<button class="reject" name="action" value="REJECT">Reject</button>
+<button name="action" value="REQUEST_INFO">Request info</button>
+</form>
+{% else %}
+<h2>Answered</h2>
+<p><b>{{ r.action }}</b> by {{ r.reviewer }} on {{ r.responded_at.strftime("%d %b %Y %H:%M") }} UTC</p>
+{% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+{% for error in r.errors if error.startswith("RESOLVED") %}<p class="off">{{ error }}</p>{% endfor %}
+{% if r.state == "ON_HOLD" %}
+<form method="post" action="/ui/invoices/{{ r.invoice_id }}/reopen"><label for="reviewer">Your name</label><input id="reviewer" name="reviewer" required maxlength="100"><button>Reopen for review</button></form>
+{% endif %}
+{% endif %}
+</div>
+</div>
+<div class="card"><h2>Original document</h2>
+{% for a in r.message.attachments %}
+{% set url = "/ui/documents/" ~ r.invoice_id ~ "/" ~ loop.index0 %}
+<p><a href="{{ url }}">{{ a.filename }}</a></p>
+{% if a.content_type == "application/pdf" %}<iframe src="{{ url }}" title="{{ a.filename }}"></iframe>
+{% elif a.content_type.startswith("image/") %}<img src="{{ url }}" alt="Scan {{ a.filename }}">{% endif %}
+{% endfor %}
+<h2>Email from {{ r.message.from_address }}</h2><pre>{{ r.message.body_text }}</pre>
+</div>
+</div>
+{% endblock %}

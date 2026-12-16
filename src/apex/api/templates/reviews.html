@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>{{ "Invoices waiting for review" if show == "PENDING" else "Answered reviews" }}</h1>
+<p class="soft">{{ rows|length }} {{ "invoice" if rows|length == 1 else "invoices" }}</p>
+<div class="card scroll">
+{% if rows %}
+<table>
+<tr><th>Invoice</th><th>Supplier</th><th class="num">Total</th><th>Why</th>{% if show == "RESOLVED" %}<th>Answer</th>{% endif %}</tr>
+{% for r in rows %}{% set e = r.request.evidence %}
+<tr>
+<td><a href="/ui/reviews/{{ r.review_id }}">{{ e.invoice_number or r.invoice_id }}</a></td>
+<td>{{ e.supplier_name or "not read" }}</td>
+<td class="num">{{ e.total or "not read" }} {{ e.currency }}</td>
+<td>{% for c in r.request.reason_codes %}<span class="code">{{ c }}</span> {% endfor %}</td>
+{% if show == "RESOLVED" %}<td>{{ r.action }} by {{ r.reviewer }}</td>{% endif %}
+</tr>
+{% endfor %}
+</table>
+{% else %}<p>Nothing here.</p>{% endif %}
+</div>
+{% endblock %}

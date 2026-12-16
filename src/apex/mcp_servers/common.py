@@ -41,6 +41,18 @@ def close_databases() -> None:
         _databases.popitem()[1].close()
 
 
+def _decimal_text(value: Decimal) -> str:
+    """Amounts keep their cents; padding zeros of wider columns go: 165.2100 -> 165.21, 20.000 -> 20."""
+    if value.as_tuple().exponent >= -2:
+        return str(value)
+    if value == value.to_integral():
+        return format(value.to_integral(), "f")
+    short = value.normalize()
+    return format(
+        short if short.as_tuple().exponent <= -2 else value.quantize(Decimal("0.01")), "f"
+    )
+
+
 def to_json(value: Any) -> Any:
     """Decimals become strings, never floats."""
     if isinstance(value, dict):
@@ -48,7 +60,7 @@ def to_json(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return [to_json(v) for v in value]
     if isinstance(value, Decimal):
-        return format(value.normalize(), "f") if value == value.to_integral() else str(value)
+        return _decimal_text(value)
     if isinstance(value, date | datetime):
         return value.isoformat()
     return value
