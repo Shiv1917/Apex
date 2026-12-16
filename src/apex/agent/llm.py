@@ -85,10 +85,20 @@ class LLM:
             from apex.agent.offline import offline_transport
 
             return cls(offline_transport, "offline-rules", Price(input="0", output="0"))
-        if settings.llm_backend != "anthropic":
-            raise ConfigError("APEX_LLM_BACKEND must be 'anthropic' or 'offline'")
+        if settings.llm_backend not in ("anthropic", "openai-compatible"):
+            raise ConfigError(
+                "APEX_LLM_BACKEND must be 'anthropic', 'openai-compatible' or 'offline'"
+            )
         if not settings.model:
             raise ConfigError("Set APEX_MODEL (or APEX_LLM_BACKEND=offline to run without a model)")
+        if settings.llm_backend == "openai-compatible":
+            from apex.agent.openai_compatible import OpenAICompatible
+
+            if not settings.llm_base_url:
+                raise ConfigError(
+                    "Set APEX_LLM_BASE_URL, e.g. http://localhost:11434/v1 for Ollama"
+                )
+            return cls(OpenAICompatible(settings), settings.model, load_price(settings))
         return cls(
             anthropic_transport(settings), settings.model, load_price(settings), settings.effort
         )

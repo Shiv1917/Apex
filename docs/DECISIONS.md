@@ -137,3 +137,13 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **No image was built while developing this**: the machine had too little free disk. The compose file was
   validated with `docker compose config`, and the container commands were run as processes from the same
   non-dev, non-editable install that the Dockerfile makes.
+
+## After M8: free models
+
+- **A second transport, not a second pipeline.** `openai_compatible.py` translates requests and answers; prompts,
+  validation and policy are the same for every model.
+- **No response format together with tools**, because support for the combination varies. The schema is stated in
+  the prompt as well, and the answer is validated as always.
+- **Amounts like `$62.47` or `224,91` are still rejected**, even though small models write them. Guessing at
+  separators in money is how 1,234 becomes 1.234.
+- **An exhausted quota stops the run** like a wrong key does, so it does not turn invoices into failures.

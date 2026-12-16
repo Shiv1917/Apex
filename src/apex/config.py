@@ -46,6 +46,10 @@ class Settings:
     effort: str
     llm_timeout: float
     llm_max_retries: int
+    llm_base_url: str
+    llm_api_key: str
+    llm_max_rpm: float
+    llm_max_output_tokens: int
     max_cost_per_invoice: Decimal
     read_only: bool
     api_key: str
@@ -71,6 +75,10 @@ def get_settings() -> Settings:
         effort=_env("APEX_EFFORT"),
         llm_timeout=float(_env("APEX_LLM_TIMEOUT_SECONDS", "120")),
         llm_max_retries=int(_env("APEX_LLM_MAX_RETRIES", "4")),
+        llm_base_url=_env("APEX_LLM_BASE_URL"),
+        llm_api_key=_env("APEX_LLM_API_KEY"),
+        llm_max_rpm=float(_env("APEX_LLM_MAX_RPM", "0")),
+        llm_max_output_tokens=int(_env("APEX_LLM_MAX_OUTPUT_TOKENS", "8000")),
         max_cost_per_invoice=Decimal(_env("APEX_MAX_COST_PER_INVOICE_USD", "0.50")),
         read_only=_flag("APEX_READ_ONLY"),
         api_key=_env("APEX_API_KEY"),

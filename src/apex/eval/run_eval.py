@@ -135,7 +135,9 @@ def evaluate(
                 "APEX_SLACK_WEBHOOK": "",
             }
             if model:
-                overrides |= {"APEX_MODEL": model, "APEX_LLM_BACKEND": "anthropic"}
+                overrides["APEX_MODEL"] = model
+                if settings.llm_backend == "offline":  # naming a model means using one
+                    overrides["APEX_LLM_BACKEND"] = "anthropic"
             with _environment(overrides):
                 eval_settings = get_settings()
                 db.migrate(eval_settings)

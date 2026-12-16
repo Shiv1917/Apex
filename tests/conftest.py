@@ -21,6 +21,12 @@ from apex.models import Label
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.fixture(autouse=True)
+def private_traces(tmp_path, monkeypatch):
+    """Tests without `env` must not write to the project's traces folder."""
+    monkeypatch.setenv("APEX_TRACES_DIR", str(tmp_path / "traces"))
+
+
 @pytest.fixture(scope="session")
 def owner_url(tmp_path_factory):
     if url := os.environ.get("APEX_TEST_DATABASE_URL"):

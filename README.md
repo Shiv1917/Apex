@@ -45,6 +45,8 @@ and sign in: on your own machine run `ant auth login`; in a container or on a se
 apex eval --subset 15 --tag first-try
 ```
 
+No Anthropic account? See [testing with a free model](docs/FREE_MODELS.md).
+
 ## Commands
 
 | command | what it does |

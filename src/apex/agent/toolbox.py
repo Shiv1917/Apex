@@ -12,7 +12,13 @@ from mcp import Client, StdioServerParameters
 
 SERVERS = ("erp_server", "mail_server", "review_server")
 # Servers never need these; a tool process should not hold the LLM key or the owner login.
-_WITHHELD = {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "APEX_ADMIN_DATABASE_URL", "APEX_API_KEY"}
+_WITHHELD = {
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "APEX_LLM_API_KEY",
+    "APEX_ADMIN_DATABASE_URL",
+    "APEX_API_KEY",
+}
 
 
 class ToolCallError(Exception):
