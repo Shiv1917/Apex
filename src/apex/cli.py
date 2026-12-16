@@ -175,6 +175,34 @@ def show(invoice_id: str) -> None:
         out(f"  {event['ts']:%H:%M:%S.%f}  {event['kind']:<9} {text}", markup=False, soft_wrap=True)
 
 
+@app.command()
+def replay(
+    invoice_id: str,
+    from_email: Annotated[
+        bool, typer.Option(help="Also repeat the extraction instead of using the stored one.")
+    ] = False,
+) -> None:
+    """Re-run a decided invoice with current code, policy and ERP data, and show what differs."""
+    os.environ["APEX_READ_ONLY"] = "true"
+    from apex.agent.replay import replay as run_replay
+    from apex.runtime import open_orchestrator
+
+    async def go() -> tuple[Any, list[Any]]:
+        async with open_orchestrator() as orchestrator:
+            return await run_replay(orchestrator, invoice_id, from_email=from_email)
+
+    decision, differences = asyncio.run(go())
+    codes = ", ".join(decision.reason_codes) or "no reason codes"
+    console.print(f"Now: {decision.outcome}  {codes}")
+    if not differences:
+        console.print("Same as the original decision.")
+        return
+    table = Table("field", "original", "now")
+    for path, before, after in differences:
+        table.add_row(path, str(before), str(after))
+    console.print(table)
+
+
 eval_app = typer.Typer(help="Evaluate the pipeline on the labelled set.")
 app.add_typer(eval_app, name="eval")
 

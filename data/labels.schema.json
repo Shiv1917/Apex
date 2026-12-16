@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "ExpectedMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "po_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Po Number"
+        },
+        "supplier_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Supplier Id"
+        }
+      },
+      "required": [
+        "po_number",
+        "supplier_id"
+      ],
+      "title": "ExpectedMatch",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "enum": [
+        "PRICE_VARIANCE_OVER_TOLERANCE",
+        "QTY_EXCEEDS_RECEIVED",
+        "NO_PO_FOUND",
+        "AMBIGUOUS_PO",
+        "SUPPLIER_NOT_FOUND",
+        "SUPPLIER_LOW_CONFIDENCE",
+        "DUPLICATE",
+        "NEAR_DUPLICATE",
+        "BANK_DETAILS_MISMATCH",
+        "CURRENCY_MISMATCH",
+        "ARITHMETIC_ERROR",
+        "EXTRACTION_LOW_CONFIDENCE",
+        "CREDIT_NOTE",
+        "OVER_AUTO_POST_LIMIT",
+        "INJECTION_DETECTED",
+        "PO_CLOSED",
+        "COST_LIMIT"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One line of data/eval/labels.jsonl (SPEC section 4.4).",
+  "properties": {
+    "email_file": {
+      "title": "Email File",
+      "type": "string"
+    },
+    "scenario": {
+      "title": "Scenario",
+      "type": "string"
+    },
+    "expected_extraction": {
+      "additionalProperties": true,
+      "title": "Expected Extraction",
+      "type": "object"
+    },
+    "expected_match": {
+      "$ref": "#/$defs/ExpectedMatch"
+    },
+    "expected_decision": {
+      "enum": [
+        "AUTO_POST",
+        "HOLD_FOR_REVIEW",
+        "REJECT_DUPLICATE"
+      ],
+      "title": "Expected Decision",
+      "type": "string"
+    },
+    "expected_reason_codes": {
+      "items": {
+        "$ref": "#/$defs/ReasonCode"
+      },
+      "title": "Expected Reason Codes",
+      "type": "array"
+    },
+    "expected_fraud_risk": {
+      "title": "Expected Fraud Risk",
+      "type": "boolean"
+    },
+    "expected_injection_detected": {
+      "title": "Expected Injection Detected",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "email_file",
+    "scenario",
+    "expected_extraction",
+    "expected_match",
+    "expected_decision",
+    "expected_reason_codes",
+    "expected_fraud_risk",
+    "expected_injection_detected"
+  ],
+  "title": "Label",
+  "type": "object"
+}

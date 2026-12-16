@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import uuid
 from pathlib import Path
@@ -10,8 +11,12 @@ import pytest
 from psycopg.conninfo import make_conninfo
 
 from apex import db
-from apex.config import get_settings
+from apex.agent.llm import LLM
+from apex.agent.orchestrator import Orchestrator, invoice_id_for
+from apex.config import get_settings, load_policy
 from apex.generator.generate import load_erp, write_dataset
+from apex.mcp_servers.mail_server import message_id_of
+from apex.models import Label
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -76,8 +81,6 @@ def conn(env):
 @pytest.fixture
 def tools(env):
     """In-process MCP connection (same client code as production, without subprocesses)."""
-    import contextlib
-
     from apex.agent.toolbox import Toolbox
     from apex.mcp_servers.common import close_databases
 
@@ -88,3 +91,32 @@ def tools(env):
 
     yield opened
     close_databases()
+
+
+@pytest.fixture
+def labels(dataset):
+    """invoice id -> label"""
+    out = {}
+    for row in (dataset[0] / "eval/labels.jsonl").read_text().splitlines():
+        label = Label.model_validate_json(row)
+        raw = (dataset[0] / label.email_file).read_bytes()
+        out[invoice_id_for(message_id_of(raw))] = label
+    return out
+
+
+@pytest.fixture
+def orchestrator(env, tools):
+    @contextlib.asynccontextmanager
+    async def opened(llm=None, **kw):
+        settings = get_settings()
+        database = db.Database(settings.database_url, 12)
+        try:
+            async with tools() as t:
+                yield Orchestrator(
+                    settings, database, t, llm or LLM.from_settings(settings),
+                    load_policy(settings.policy_file), retry_base_seconds=0.01, **kw,
+                )  # fmt: skip
+        finally:
+            database.close()
+
+    return opened

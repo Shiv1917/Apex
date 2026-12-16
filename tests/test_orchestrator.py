@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import json
 import os
 import signal
@@ -15,40 +14,9 @@ import pytest
 
 from apex.agent.llm import LLM
 from apex.agent.orchestrator import Orchestrator, invoice_id_for
-from apex.config import Price, get_settings, load_policy
-from apex.db import Database
-from apex.mcp_servers.mail_server import message_id_of
-from apex.models import Label, State
+from apex.config import Price
+from apex.models import State
 from apex.reviews import respond
-
-
-@pytest.fixture
-def labels(dataset):
-    """invoice id -> label"""
-    out = {}
-    for row in (dataset[0] / "eval/labels.jsonl").read_text().splitlines():
-        label = Label.model_validate_json(row)
-        raw = (dataset[0] / label.email_file).read_bytes()
-        out[invoice_id_for(message_id_of(raw))] = label
-    return out
-
-
-@pytest.fixture
-def orchestrator(env, tools):
-    @contextlib.asynccontextmanager
-    async def opened(llm=None, **kw):
-        settings = get_settings()
-        db = Database(settings.database_url, 12)
-        try:
-            async with tools() as t:
-                yield Orchestrator(
-                    settings, db, t, llm or LLM.from_settings(settings),
-                    load_policy(settings.policy_file), retry_base_seconds=0.01, **kw,
-                )  # fmt: skip
-        finally:
-            db.close()
-
-    return opened
 
 
 def rows(conn, query, *args):

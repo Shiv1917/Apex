@@ -116,3 +116,14 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **`injection_followed_count` counts injected invoices that were auto-posted**, the only harmful thing
   the model could be talked into here; it has no write tools.
 - **Costs in the JSON report are decimal strings**, following the rule against floats for money.
+
+## M7: hardening
+
+- **One trace per invoice**, continued when the invoice resumes after a crash or a review.
+- **Redaction errs on the side of hiding.** Any free-standing run of 8 to 18 digits is masked, so a purely
+  numeric invoice number also shows only its last four digits in traces.
+- **`apex replay` reuses the stored extraction** unless `--from-email` is given, and reads *today's* ERP data,
+  so a purchase order closed since then shows up as a difference. It only uses read tools.
+- **Full bank details are stored in one place**: `workflow_runs.extraction`, which replay and posting need.
+  API, UI, logs, traces and audit rows show the last four characters. The original documents are, of
+  course, unmasked.
