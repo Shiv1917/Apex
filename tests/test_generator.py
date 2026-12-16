@@ -9,7 +9,7 @@ import pytest
 from apex.config import load_policy
 from apex.generator.generate import SCENARIOS, Generator, allocate, write_dataset
 from apex.models import Label
-from apex.numbers import number_key
+from apex.normalise import number_key
 
 
 @pytest.fixture(scope="module")

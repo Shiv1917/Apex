@@ -12,23 +12,9 @@ from mcp.server.mcpserver import MCPServer
 
 from apex.mcp_servers.common import ToolError, audited_write, database, tool_errors
 from apex.models import BankAccount, ReasonCode
-from apex.numbers import number_key
+from apex.normalise import name_score, number_key
 
 mcp = MCPServer("apex-erp", log_level="ERROR")
-
-_LEGAL = re.compile(r"\b(ltd|limited|plc|llp|gmbh|b\.?v\.?|sarl|inc|llc|co)\b\.?", re.I)
-
-
-def normalise_name(name: str) -> str:
-    name = _LEGAL.sub(" ", name.lower().replace("&", " and "))
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", name).split())
-
-
-def name_score(query: str, name: str) -> float:
-    a, b = normalise_name(query), normalise_name(name)
-    if not a or not b:
-        return 0.0
-    return 1.0 if a == b else round(SequenceMatcher(None, a, b).ratio(), 4)
 
 
 def _digits(value: str | None) -> str:

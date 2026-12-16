@@ -59,3 +59,23 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **`APEX_LLM_BACKEND=offline`** is a rule-based stand-in that answers through the same code path. It
   knows the synthetic layouts and cannot read images. It exists for demos, CI and concurrency tests; its
   accuracy says nothing about a real model.
+
+## M4: matching and policy
+
+- **The model nominates, code establishes the facts.** The agent loop (at most 8 tool calls, read-only
+  tools only) suggests a supplier, PO and line mapping. Code then repeats the lookups and always runs the
+  bank and duplicate checks itself, so the model can neither skip nor misreport one. These extra calls
+  do not count towards the 8.
+- **Price tolerance means both limits**: at most 2% on every line *and* at most 25.00 over the whole
+  invoice. The spec does not say "and" or "or"; this is the stricter reading. Cheaper than ordered also
+  counts, and opposite errors do not cancel out.
+- **Quantity is cumulative**: billed now plus billed earlier must not exceed what was received.
+- **A line that matches no PO line gives `QTY_EXCEEDS_RECEIVED`**: nothing of it was ever received.
+- **A printed PO number that does not exist, or belongs to another supplier, is never replaced by a
+  guess.** Orders are inferred only when the invoice has no reference, and only if exactly one fits.
+- **Bank mismatch or injection outranks duplicate**: such an invoice goes to a person instead of being
+  rejected silently.
+- **Prices are not compared across currencies**: `CURRENCY_MISMATCH` alone is reported.
+- **Bank details missing from an invoice** count as low-confidence extraction, not as fraud.
+- **AUTO_POST needs an empty reason list and an explicit list of positive facts**, so an unknown fact
+  holds the invoice.

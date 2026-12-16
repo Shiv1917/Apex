@@ -24,7 +24,7 @@ from apex.generator.world import (
     money,
 )
 from apex.models import Label
-from apex.numbers import number_key
+from apex.normalise import number_key
 
 SCENARIOS: dict[str, int] = {
     "clean_match": 40,
