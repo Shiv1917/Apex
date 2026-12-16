@@ -1,9 +1,20 @@
+# docker compose up --build        (copy .env.example to .env first)
+x-app: &app
+  image: apex:latest
+  build: .
+  env_file: .env
+  restart: unless-stopped
+  volumes: [data:/app/data, traces:/app/traces]
+  depends_on:
+    init: {condition: service_completed_successfully}
+
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: apex_owner
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
       POSTGRES_DB: apex
     ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
@@ -13,5 +24,38 @@ services:
       timeout: 3s
       retries: 30
 
+  # Migrates, loads demo data into an empty database if asked to, then exits.
+  # The only container that knows the owner password.
+  init:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "apex db init && if [ \"$$APEX_DEMO_DATA\" = true ]; then apex generate --if-empty; fi"]
+    environment:
+      APEX_DATABASE_URL: postgresql://apex_app:${APEX_APP_PASSWORD:?}@postgres:5432/apex
+      APEX_ADMIN_DATABASE_URL: postgresql://apex_owner:${POSTGRES_PASSWORD:?}@postgres:5432/apex
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *app
+    environment: &runtime
+      APEX_DATABASE_URL: postgresql://apex_app:${APEX_APP_PASSWORD:?}@postgres:5432/apex
+      APEX_ADMIN_DATABASE_URL: ""
+      POSTGRES_PASSWORD: ""
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  worker:
+    <<: *app
+    command: ["apex", "run", "--watch", "--workers", "4"]
+    environment: *runtime
+
 volumes:
   pgdata:
+  data:
+  traces:

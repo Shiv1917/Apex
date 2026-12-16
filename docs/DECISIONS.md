@@ -127,3 +127,13 @@ Non-obvious choices and deviations from `SPEC.md`, newest milestone last.
 - **Full bank details are stored in one place**: `workflow_runs.extraction`, which replay and posting need.
   API, UI, logs, traces and audit rows show the last four characters. The original documents are, of
   course, unmasked.
+
+## M8: deployment
+
+- **Three app containers from one image**: `init` (owner login, exits), `api` and `worker` (restricted login).
+- **The API process has no model.** Finishing an invoice after a review does not need one.
+- **Demo mode is the default in `.env.example`**, so `docker compose up` works without a key or cost. The
+  deployment guide says what to change.
+- **No image was built while developing this**: the machine had too little free disk. The compose file was
+  validated with `docker compose config`, and the container commands were run as processes from the same
+  non-dev, non-editable install that the Dockerfile makes.
